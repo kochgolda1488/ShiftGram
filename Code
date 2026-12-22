@@ -1,0 +1,119 @@
+
+-- SPRITE HUB | Roblox | Delta Android
+
+local Players = game:GetService("Players")
+local UIS = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+
+local plr = Players.LocalPlayer
+
+local gui = Instance.new("ScreenGui")
+gui.Name = "SPRITE_HUB"
+gui.ResetOnSpawn = false
+gui.Parent = game:GetService("CoreGui")
+
+local main = Instance.new("Frame", gui)
+main.Size = UDim2.fromOffset(240, 310)
+main.Position = UDim2.new(0.5,-120,0.4,0)
+main.BackgroundColor3 = Color3.fromRGB(12,12,12)
+main.Active = true
+main.Draggable = true
+
+local corner = Instance.new("UICorner",main)
+corner.CornerRadius = UDim.new(0,12)
+
+local header = Instance.new("TextLabel",main)
+header.Size = UDim2.new(1,0,0,45)
+header.BackgroundColor3 = Color3.fromRGB(0,130,55)
+header.Text = "SPRITE HUB"
+header.TextColor3 = Color3.new(1,1,1)
+header.Font = Enum.Font.GothamBold
+header.TextSize = 22
+
+local flying = false
+local espEnabled = false
+local flyVelocity
+
+local function makeButton(name,y,callback)
+    local b = Instance.new("TextButton",main)
+    b.Size = UDim2.new(1,-20,0,38)
+    b.Position = UDim2.fromOffset(10,y)
+    b.BackgroundColor3 = Color3.fromRGB(20,65,35)
+    b.TextColor3 = Color3.new(1,1,1)
+    b.Font = Enum.Font.GothamBold
+    b.TextSize = 15
+    b.Text = name.." [OFF]"
+    Instance.new("UICorner",b)
+
+    local state = false
+    b.MouseButton1Click:Connect(function()
+        state = not state
+        b.Text = name..(state and " [ON]" or " [OFF]")
+        callback(state)
+    end)
+end
+
+makeButton("SPEED",55,function(on)
+    local h = plr.Character and
+    plr.Character:FindFirstChildOfClass("Humanoid")
+    if h then h.WalkSpeed = on and 40 or 16 end
+end)
+
+makeButton("FLY",100,function(on)
+    flying = on
+    local char = plr.Character
+    local root = char and char:FindFirstChild("HumanoidRootPart")
+    if not root then return end
+
+    if on then
+        flyVelocity = Instance.new("BodyVelocity")
+        flyVelocity.MaxForce = Vector3.new(1e6,1e6,1e6)
+        flyVelocity.Velocity = Vector3.new(0,0,0)
+        flyVelocity.Parent = root
+
+        task.spawn(function()
+            while flying and flyVelocity.Parent do
+                flyVelocity.Velocity =
+                    workspace.CurrentCamera.CFrame.LookVector * 40
+                task.wait()
+            end
+        end)
+    else
+        if flyVelocity then
+            flyVelocity:Destroy()
+            flyVelocity = nil
+        end
+    end
+end)
+
+makeButton("ESP",145,function(on)
+    for _,p in ipairs(Players:GetPlayers()) do
+        if p ~= plr and p.Character then
+            local old = p.Character:FindFirstChild("SPRITE_ESP")
+            if old then old:Destroy() end
+            if on then
+                local h = Instance.new("Highlight")
+                h.Name = "SPRITE_ESP"
+                h.FillColor = Color3.fromRGB(0,255,80)
+                h.OutlineColor = Color3.new(1,1,1)
+                h.Parent = p.Character
+            end
+        end
+    end
+end)
+
+makeButton("AIMBOT",190,function(on)
+    warn("Aimbot requires game-specific implementation")
+end)
+
+local close = Instance.new("TextButton",main)
+close.Size = UDim2.new(1,-20,0,35)
+close.Position = UDim2.fromOffset(10,245)
+close.Text = "HIDE MENU"
+close.BackgroundColor3 = Color3.fromRGB(130,35,35)
+close.TextColor3 = Color3.new(1,1,1)
+close.MouseButton1Click:Connect(function()
+    main.Visible = false
+end)
+
+print("SPRITE HUB loaded!")
