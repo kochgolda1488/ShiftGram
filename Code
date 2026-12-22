@@ -1,8 +1,15 @@
 
--- SPRITE HUB V5 | MOBILE GUI
+-- SPRITE HUB V6
+-- Mobile interface and local movement/visual features
 
 local Players = game:GetService("Players")
+local UIS = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+
 local player = Players.LocalPlayer
+
+local oldGui = game:GetService("CoreGui"):FindFirstChild("SPRITE_HUB")
+if oldGui then oldGui:Destroy() end
 
 local gui = Instance.new("ScreenGui")
 gui.Name = "SPRITE_HUB"
@@ -10,145 +17,230 @@ gui.ResetOnSpawn = false
 gui.Parent = game:GetService("CoreGui")
 
 local main = Instance.new("Frame")
-main.Size = UDim2.fromOffset(270, 350)
-main.Position = UDim2.new(0.5, -135, 0.5, -175)
-main.BackgroundColor3 = Color3.fromRGB(10, 10, 10)
+main.Size = UDim2.fromOffset(280, 390)
+main.Position = UDim2.new(.5,-140,.5,-195)
+main.BackgroundColor3 = Color3.fromRGB(10,10,10)
 main.Parent = gui
 
-Instance.new("UICorner", main).CornerRadius = UDim.new(0, 14)
+Instance.new("UICorner",main).CornerRadius = UDim.new(0,12)
 
-local outline = Instance.new("UIStroke", main)
-outline.Color = Color3.fromRGB(0, 255, 80)
-outline.Thickness = 2
+local border = Instance.new("UIStroke",main)
+border.Color = Color3.fromRGB(0,255,80)
+border.Thickness = 2
 
 local title = Instance.new("TextLabel")
-title.Size = UDim2.new(1, 0, 0, 48)
+title.Size = UDim2.new(1,0,0,45)
 title.BackgroundTransparency = 1
-title.Text = "SPRITE HUB"
-title.TextColor3 = Color3.fromRGB(0, 255, 80)
-title.TextSize = 24
+title.Text = "SPRITE HUB V6"
+title.TextColor3 = Color3.fromRGB(0,255,80)
 title.Font = Enum.Font.GothamBold
+title.TextSize = 22
 title.Parent = main
 
-local function createButton(name, y, callback)
+local function button(name,y,callback)
     local b = Instance.new("TextButton")
-    b.Size = UDim2.new(0.88, 0, 0, 38)
-    b.Position = UDim2.new(0.06, 0, 0, y)
-    b.BackgroundColor3 = Color3.fromRGB(25, 25, 25)
-    b.TextColor3 = Color3.fromRGB(0, 255, 80)
+    b.Size = UDim2.new(.88,0,0,35)
+    b.Position = UDim2.new(.06,0,0,y)
+    b.BackgroundColor3 = Color3.fromRGB(25,25,25)
+    b.TextColor3 = Color3.fromRGB(0,255,80)
     b.Text = name
-    b.TextSize = 15
     b.Font = Enum.Font.GothamBold
+    b.TextSize = 14
     b.Parent = main
-
-    Instance.new("UICorner", b).CornerRadius = UDim.new(0, 8)
+    Instance.new("UICorner",b).CornerRadius = UDim.new(0,7)
     b.MouseButton1Click:Connect(callback)
+    return b
 end
 
--- Скорость
+-- SPEED SLIDER
 local speed = 16
 
-createButton("SPEED +10", 60, function()
-    speed = math.min(speed + 10, 100)
-    local char = player.Character
-    local hum = char and char:FindFirstChildOfClass("Humanoid")
+local speedLabel = Instance.new("TextLabel")
+speedLabel.Size = UDim2.new(.88,0,0,20)
+speedLabel.Position = UDim2.new(.06,0,0,45)
+speedLabel.BackgroundTransparency = 1
+speedLabel.TextColor3 = Color3.new(1,1,1)
+speedLabel.Text = "SPEED: 16"
+speedLabel.Parent = main
+
+local slider = Instance.new("TextButton")
+slider.Size = UDim2.new(.88,0,0,12)
+slider.Position = UDim2.new(.06,0,0,68)
+slider.BackgroundColor3 = Color3.fromRGB(50,50,50)
+slider.Text = ""
+slider.Parent = main
+
+local fill = Instance.new("Frame")
+fill.Size = UDim2.new(0,0,1,0)
+fill.BackgroundColor3 = Color3.fromRGB(0,255,80)
+fill.Parent = slider
+
+local function setSpeed(x)
+    local percent = math.clamp(
+        (x-slider.AbsolutePosition.X)/slider.AbsoluteSize.X,0,1
+    )
+    speed = math.floor(16 + percent*84)
+    fill.Size = UDim2.new(percent,0,1,0)
+    speedLabel.Text = "SPEED: "..speed
+
+    local hum = player.Character and
+        player.Character:FindFirstChildOfClass("Humanoid")
     if hum then hum.WalkSpeed = speed end
-end)
-
-createButton("SPEED RESET", 105, function()
-    speed = 16
-    local char = player.Character
-    local hum = char and char:FindFirstChildOfClass("Humanoid")
-    if hum then hum.WalkSpeed = 16 end
-end)
-
--- ESP игроков: цвет зависит от команды
-local esp = false
-
-local function addESP(p)
-    if p == player then return end
-
-    local function apply(char)
-        if not esp then return end
-
-        local team = p.Team and p.Team.Name or ""
-        local color
-
-        if team == "SCP" then
-            color = Color3.fromRGB(255, 0, 0)
-        elseif team == "Guard" then
-            color = Color3.fromRGB(0, 100, 255)
-        else
-            return
-        end
-
-        local h = Instance.new("Highlight")
-        h.Name = "SPRITE_ESP"
-        h.FillColor = color
-        h.OutlineColor = color
-        h.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
-        h.Parent = char
-    end
-
-    if p.Character then apply(p.Character) end
-    p.CharacterAdded:Connect(apply)
 end
 
-createButton("ESP ON / OFF", 150, function()
-    esp = not esp
+slider.MouseButton1Down:Connect(function()
+    setSpeed(UIS:GetMouseLocation().X)
+end)
 
-    for _, p in ipairs(Players:GetPlayers()) do
-        if p.Character then
-            local old = p.Character:FindFirstChild("SPRITE_ESP")
-            if old then old:Destroy() end
+UIS.InputChanged:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.Touch
+    and slider.Parent then
+        if input.Position.Y >= slider.AbsolutePosition.Y-15
+        and input.Position.Y <= slider.AbsolutePosition.Y+25 then
+            setSpeed(input.Position.X)
         end
-
-        if esp then addESP(p) end
     end
 end)
 
--- Полёт: локальная демонстрационная функция
+-- ESP SCP / GUARD
+local espEnabled = false
+
+local function removeESP(p)
+    if p.Character then
+        local h = p.Character:FindFirstChild("SPRITE_ESP")
+        if h then h:Destroy() end
+    end
+end
+
+local function applyESP(p)
+    if p == player then return end
+    removeESP(p)
+    if not espEnabled or not p.Character then return end
+
+    local team = p.Team and p.Team.Name:lower() or ""
+    local color
+
+    if team:find("scp") then
+        color = Color3.fromRGB(255,0,0)
+    elseif team:find("guard") then
+        color = Color3.fromRGB(0,100,255)
+    else
+        return
+    end
+
+    local h = Instance.new("Highlight")
+    h.Name = "SPRITE_ESP"
+    h.FillColor = color
+    h.OutlineColor = color
+    h.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+    h.Parent = p.Character
+end
+
+local function watch(p)
+    if p == player then return end
+    p.CharacterAdded:Connect(function()
+        task.wait(1)
+        applyESP(p)
+    end)
+    p:GetPropertyChangedSignal("Team"):Connect(function()
+        applyESP(p)
+    end)
+    applyESP(p)
+end
+
+for _,p in ipairs(Players:GetPlayers()) do watch(p) end
+Players.PlayerAdded:Connect(watch)
+
+button("ESP: ON / OFF",95,function()
+    espEnabled = not espEnabled
+    for _,p in ipairs(Players:GetPlayers()) do
+        applyESP(p)
+    end
+end)
+
+-- MOBILE FLY CONTROLS
 local flying = false
+local flyUp = false
+local flyDown = false
+local flySpeed = 45
+local flyConnection
 
-createButton("FLY ON / OFF", 195, function()
+local up = button("FLY UP",140,function()
+    flyUp = not flyUp
+end)
+
+local down = button("FLY DOWN",180,function()
+    flyDown = not flyDown
+end)
+
+button("FLY: ON / OFF",220,function()
     flying = not flying
-    warn("FLY:", flying and "ON" or "OFF")
-end)
+    flyUp = false
+    flyDown = false
 
-createButton("AIM ASSIST", 240, function()
-    warn("Aim Assist доступен только для тренировочных целей")
-end)
+    if flyConnection then
+        flyConnection:Disconnect()
+        flyConnection = nil
+    end
 
-createButton("BECOME SCP", 285, function()
-    warn("Смена роли требует разрешения сервера игры")
-end)
+    if flying then
+        flyConnection = RunService.Heartbeat:Connect(function()
+            local char = player.Character
+            local root = char and char:FindFirstChild("HumanoidRootPart")
+            if not root then return end
 
--- Перемещение окна пальцем
-local dragging = false
-local dragStart, startPos
+            local camera = workspace.CurrentCamera
+            local direction = Vector3.zero
 
-title.InputBegan:Connect(function(input)
-    if input.UserInputType == Enum.UserInputType.Touch then
-        dragging = true
-        dragStart = input.Position
-        startPos = main.Position
+            if UIS:IsKeyDown(Enum.KeyCode.W) then
+                direction += camera.CFrame.LookVector
+            end
+            if UIS:IsKeyDown(Enum.KeyCode.S) then
+                direction -= camera.CFrame.LookVector
+            end
+            if UIS:IsKeyDown(Enum.KeyCode.A) then
+                direction -= camera.CFrame.RightVector
+            end
+            if UIS:IsKeyDown(Enum.KeyCode.D) then
+                direction += camera.CFrame.RightVector
+            end
+
+            if flyUp then direction += Vector3.yAxis end
+            if flyDown then direction -= Vector3.yAxis end
+
+            if direction.Magnitude > 0 then
+                root.AssemblyLinearVelocity = direction.Unit*flySpeed
+            else
+                root.AssemblyLinearVelocity = Vector3.zero
+            end
+        end)
     end
 end)
 
-title.InputEnded:Connect(function(input)
-    if input.UserInputType == Enum.UserInputType.Touch then
-        dragging = false
-    end
+-- AIM ASSIST / ROLE CHANGE
+-- These require game-specific server support.
+button("AIM ASSIST",260,function()
+    warn("Aim assist requires authorized training targets")
 end)
 
-game:GetService("UserInputService").InputChanged:Connect(function(input)
-    if dragging and input.UserInputType == Enum.UserInputType.Touch then
-        local delta = input.Position - dragStart
-        main.Position = UDim2.new(
-            startPos.X.Scale,
-            startPos.X.Offset + delta.X,
-            startPos.Y.Scale,
-            startPos.Y.Offset + delta.Y
-        )
-    end
+button("BECOME SCP",300,function()
+    warn("SCP role change requires server authorization")
 end)
+
+button("CLOSE",340,function()
+    main.Visible = false
+end)
+
+local open = Instance.new("TextButton")
+open.Size = UDim2.fromOffset(90,38)
+open.Position = UDim2.new(0,10,.5,0)
+open.BackgroundColor3 = Color3.fromRGB(10,10,10)
+open.TextColor3 = Color3.fromRGB(0,255,80)
+open.Text = "SPRITE"
+open.Parent = gui
+
+open.MouseButton1Click:Connect(function()
+    main.Visible = true
+end)
+
+print("SPRITE HUB V6 LOADED")
