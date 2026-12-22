@@ -1,119 +1,243 @@
 
--- SPRITE HUB | Roblox | Delta Android
+-- SPRITE HUB V2
+-- Roblox Studio | Android + PC
 
 local Players = game:GetService("Players")
-local UIS = game:GetService("UserInputService")
 local RunService = game:GetService("RunService")
 
-local plr = Players.LocalPlayer
+local player = Players.LocalPlayer
+local camera = workspace.CurrentCamera
 
 local gui = Instance.new("ScreenGui")
-gui.Name = "SPRITE_HUB"
+gui.Name = "SPRITE_HUB_V2"
 gui.ResetOnSpawn = false
-gui.Parent = game:GetService("CoreGui")
-
-local main = Instance.new("Frame", gui)
-main.Size = UDim2.fromOffset(240, 310)
-main.Position = UDim2.new(0.5,-120,0.4,0)
-main.BackgroundColor3 = Color3.fromRGB(12,12,12)
-main.Active = true
-main.Draggable = true
-
-local corner = Instance.new("UICorner",main)
-corner.CornerRadius = UDim.new(0,12)
-
-local header = Instance.new("TextLabel",main)
-header.Size = UDim2.new(1,0,0,45)
-header.BackgroundColor3 = Color3.fromRGB(0,130,55)
-header.Text = "SPRITE HUB"
-header.TextColor3 = Color3.new(1,1,1)
-header.Font = Enum.Font.GothamBold
-header.TextSize = 22
+gui.Parent = player:WaitForChild("PlayerGui")
 
 local flying = false
-local espEnabled = false
-local flyVelocity
+local espOn = false
+local aimOn = false
+local flyUp = false
+local flyDown = false
+local speed = 16
+local highlights = {}
+
+-- MAIN MENU
+local main = Instance.new("Frame")
+main.Size = UDim2.fromOffset(245,390)
+main.Position = UDim2.new(0,20,0.25,0)
+main.BackgroundColor3 = Color3.fromRGB(10,12,10)
+main.Active = true
+main.Draggable = true
+main.Parent = gui
+
+Instance.new("UICorner",main).CornerRadius =
+    UDim.new(0,14)
+
+local title = Instance.new("TextLabel")
+title.Size = UDim2.new(1,0,0,48)
+title.BackgroundColor3 = Color3.fromRGB(0,125,55)
+title.Text = "SPRITE HUB V2"
+title.TextColor3 = Color3.new(1,1,1)
+title.TextSize = 21
+title.Font = Enum.Font.GothamBold
+title.Parent = main
 
 local function makeButton(name,y,callback)
-    local b = Instance.new("TextButton",main)
-    b.Size = UDim2.new(1,-20,0,38)
+    local b = Instance.new("TextButton")
+    b.Size = UDim2.new(1,-20,0,42)
     b.Position = UDim2.fromOffset(10,y)
-    b.BackgroundColor3 = Color3.fromRGB(20,65,35)
+    b.BackgroundColor3 = Color3.fromRGB(20,75,42)
     b.TextColor3 = Color3.new(1,1,1)
+    b.TextSize = 16
     b.Font = Enum.Font.GothamBold
-    b.TextSize = 15
     b.Text = name.." [OFF]"
-    Instance.new("UICorner",b)
+    b.Parent = main
+
+    Instance.new("UICorner",b).CornerRadius =
+        UDim.new(0,9)
 
     local state = false
+
     b.MouseButton1Click:Connect(function()
         state = not state
         b.Text = name..(state and " [ON]" or " [OFF]")
         callback(state)
     end)
+
+    return b
 end
 
-makeButton("SPEED",55,function(on)
-    local h = plr.Character and
-    plr.Character:FindFirstChildOfClass("Humanoid")
-    if h then h.WalkSpeed = on and 40 or 16 end
+-- SPEED
+makeButton("SPEED",60,function(on)
+    local hum = player.Character and
+        player.Character:FindFirstChildOfClass("Humanoid")
+
+    if hum then
+        hum.WalkSpeed = on and speed or 16
+    end
 end)
 
-makeButton("FLY",100,function(on)
+-- SPEED CONTROL
+local speedButton = Instance.new("TextButton")
+speedButton.Size = UDim2.new(1,-20,0,35)
+speedButton.Position = UDim2.fromOffset(10,108)
+speedButton.BackgroundColor3 = Color3.fromRGB(30,55,35)
+speedButton.TextColor3 = Color3.new(1,1,1)
+speedButton.Text = "SPEED: 16  (+10)"
+speedButton.Parent = main
+
+speedButton.MouseButton1Click:Connect(function()
+    speed = speed + 10
+    if speed > 200 then speed = 16 end
+    speedButton.Text = "SPEED: "..speed.." (+10)"
+
+    local hum = player.Character and
+        player.Character:FindFirstChildOfClass("Humanoid")
+    if hum then hum.WalkSpeed = speed end
+end)
+
+-- FLY
+makeButton("FLY",150,function(on)
     flying = on
-    local char = plr.Character
+
+    if not on then
+        flyUp = false
+        flyDown = false
+    end
+end)
+
+-- FLY CONTROLS
+local function flyButton(text,x,y,callback)
+    local b = Instance.new("TextButton")
+    b.Size = UDim2.fromOffset(95,38)
+    b.Position = UDim2.fromOffset(x,y)
+    b.Text = text
+    b.TextSize = 16
+    b.BackgroundColor3 = Color3.fromRGB(0,110,45)
+    b.TextColor3 = Color3.new(1,1,1)
+    b.Parent = main
+
+    b.MouseButton1Down:Connect(function()
+        callback(true)
+    end)
+
+    b.MouseButton1Up:Connect(function()
+        callback(false)
+    end)
+
+    return b
+end
+
+flyButton("UP",10,198,function(v) flyUp=v end)
+flyButton("DOWN",130,198,function(v) flyDown=v end)
+
+RunService.Heartbeat:Connect(function()
+    if not flying then return end
+
+    local char = player.Character
     local root = char and char:FindFirstChild("HumanoidRootPart")
-    if not root then return end
+    local hum = char and char:FindFirstChildOfClass("Humanoid")
+
+    if root and hum then
+        local direction = hum.MoveDirection * 45
+        local vertical = (flyUp and 1 or 0) -
+                         (flyDown and 1 or 0)
+
+        root.AssemblyLinearVelocity =
+            direction + Vector3.new(0,vertical*45,0)
+    end
+end)
+
+-- ESP FOR TRAINING NPCS
+makeButton("NPC ESP",245,function(on)
+    espOn = on
+
+    for _,h in pairs(highlights) do
+        h:Destroy()
+    end
+    table.clear(highlights)
+
+    local folder = workspace:FindFirstChild("TrainingTargets")
+    if not folder then
+        warn("Create workspace.TrainingTargets first")
+        return
+    end
 
     if on then
-        flyVelocity = Instance.new("BodyVelocity")
-        flyVelocity.MaxForce = Vector3.new(1e6,1e6,1e6)
-        flyVelocity.Velocity = Vector3.new(0,0,0)
-        flyVelocity.Parent = root
-
-        task.spawn(function()
-            while flying and flyVelocity.Parent do
-                flyVelocity.Velocity =
-                    workspace.CurrentCamera.CFrame.LookVector * 40
-                task.wait()
-            end
-        end)
-    else
-        if flyVelocity then
-            flyVelocity:Destroy()
-            flyVelocity = nil
-        end
-    end
-end)
-
-makeButton("ESP",145,function(on)
-    for _,p in ipairs(Players:GetPlayers()) do
-        if p ~= plr and p.Character then
-            local old = p.Character:FindFirstChild("SPRITE_ESP")
-            if old then old:Destroy() end
-            if on then
+        for _,npc in ipairs(folder:GetChildren()) do
+            if npc:IsA("Model") then
                 local h = Instance.new("Highlight")
-                h.Name = "SPRITE_ESP"
                 h.FillColor = Color3.fromRGB(0,255,80)
                 h.OutlineColor = Color3.new(1,1,1)
-                h.Parent = p.Character
+                h.Parent = npc
+                table.insert(highlights,h)
             end
         end
     end
 end)
 
-makeButton("AIMBOT",190,function(on)
-    warn("Aimbot requires game-specific implementation")
+-- AIM ASSIST FOR TRAINING NPCS
+makeButton("AIM ASSIST",293,function(on)
+    aimOn = on
 end)
 
-local close = Instance.new("TextButton",main)
-close.Size = UDim2.new(1,-20,0,35)
-close.Position = UDim2.fromOffset(10,245)
-close.Text = "HIDE MENU"
-close.BackgroundColor3 = Color3.fromRGB(130,35,35)
-close.TextColor3 = Color3.new(1,1,1)
-close.MouseButton1Click:Connect(function()
+RunService.RenderStepped:Connect(function()
+    if not aimOn then return end
+
+    local folder = workspace:FindFirstChild("TrainingTargets")
+    if not folder then return end
+
+    local closest = nil
+    local shortest = math.huge
+
+    for _,npc in ipairs(folder:GetChildren()) do
+        local head = npc:FindFirstChild("Head")
+
+        if head then
+            local distance =
+                (camera.CFrame.Position-head.Position).Magnitude
+
+            if distance < shortest then
+                shortest = distance
+                closest = head
+            end
+        end
+    end
+
+    if closest then
+        camera.CFrame = CFrame.lookAt(
+            camera.CFrame.Position,
+            closest.Position
+        )
+    end
+end)
+
+-- HIDE MENU
+local hide = Instance.new("TextButton")
+hide.Size = UDim2.new(1,-20,0,38)
+hide.Position = UDim2.fromOffset(10,345)
+hide.Text = "HIDE MENU"
+hide.BackgroundColor3 = Color3.fromRGB(130,35,35)
+hide.TextColor3 = Color3.new(1,1,1)
+hide.Parent = main
+
+local open = Instance.new("TextButton")
+open.Size = UDim2.fromOffset(110,42)
+open.Position = UDim2.new(0,10,0.8,0)
+open.Text = "SPRITE"
+open.BackgroundColor3 = Color3.fromRGB(0,130,55)
+open.TextColor3 = Color3.new(1,1,1)
+open.Visible = false
+open.Parent = gui
+
+hide.MouseButton1Click:Connect(function()
     main.Visible = false
+    open.Visible = true
 end)
 
-print("SPRITE HUB loaded!")
+open.MouseButton1Click:Connect(function()
+    main.Visible = true
+    open.Visible = false
+end)
+
+print("SPRITE HUB V2 LOADED")
